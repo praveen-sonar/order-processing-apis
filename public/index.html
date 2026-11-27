@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Order Processing APIs</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <h1>Order Processing APIs</h1>
+    <div class="actions">
+      <button type="button" id="load-scenario" class="primary">Load sample scenario</button>
+      <button type="button" id="reset-data">Reset demo data</button>
+    </div>
+  </header>
+
+  <main class="layout">
+    <nav class="operations" aria-label="Operations">
+      <ul id="operation-list"></ul>
+    </nav>
+
+    <section class="request" aria-labelledby="request-title">
+      <h2 id="request-title">Request</h2>
+      <form id="request-form">
+        <div class="endpoint">
+          <span id="method" class="method"></span>
+          <span id="url" class="url"></span>
+        </div>
+        <div id="params"></div>
+        <label id="body-label" for="body">JSON body</label>
+        <textarea id="body" spellcheck="false" rows="16"></textarea>
+        <button type="submit" class="primary">Send</button>
+      </form>
+    </section>
+
+    <section class="response" aria-labelledby="response-title" aria-live="polite">
+      <h2 id="response-title">Response</h2>
+      <div class="meta">
+        <span id="status" class="status">—</span>
+        <span id="timing"></span>
+      </div>
+      <pre id="output">Send a request to see the response here.</pre>
+    </section>
+  </main>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>

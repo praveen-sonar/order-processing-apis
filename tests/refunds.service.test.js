@@ -2,7 +2,7 @@ import * as repository from '../src/repositories/orders.repository.js';
 import * as creditsRepository from '../src/repositories/credits.repository.js';
 import { getCreditAccount } from '../src/services/credits.service.js';
 import { createOrder, getOrder, updateOrder } from '../src/services/orders.service.js';
-import { listRefunds, processRefund, resolveRefundStatus } from '../src/services/refunds.service.js';
+import { listRefunds, processRefund, resolveRefundMethod, resolveRefundStatus } from '../src/services/refunds.service.js';
 
 const items = [{ sku: 'A-1', name: 'Widget', quantity: 4, unitPrice: 25 }];
 
@@ -26,11 +26,23 @@ describe('resolveRefundStatus', () => {
   });
 });
 
+describe('resolveRefundMethod', () => {
+  test.each(['ORIGINAL_PAYMENT', 'STORE_CREDIT'])('keeps the requested %s up to half of the total', (requested) => {
+    expect(resolveRefundMethod(100, 50, requested)).toBe(requested);
+    expect(resolveRefundMethod(100, 10, requested)).toBe(requested);
+  });
+
+  test('forces STORE_CREDIT above half of the total', () => {
+    expect(resolveRefundMethod(100, 50.01, 'ORIGINAL_PAYMENT')).toBe('STORE_CREDIT');
+    expect(resolveRefundMethod(100, 100, 'ORIGINAL_PAYMENT')).toBe('STORE_CREDIT');
+  });
+});
+
 describe('processRefund', () => {
   test('fully refunds a paid order', () => {
     const order = paidOrder();
     const { refund, order: updated } = processRefund(order.id, { amount: 100, reason: 'Returned' });
-    expect(refund).toMatchObject({ amount: 100, reason: 'Returned', method: 'ORIGINAL_PAYMENT' });
+    expect(refund).toMatchObject({ amount: 100, reason: 'Returned', method: 'STORE_CREDIT' });
     expect(refund.id).toEqual(expect.any(String));
     expect(updated.status).toBe('REFUNDED');
     expect(updated.refunds).toEqual([refund]);
@@ -42,6 +54,21 @@ describe('processRefund', () => {
     const result = processRefund(order.id, { amount: 40, reason: 'Damaged', method: 'ORIGINAL_PAYMENT' });
     expect(result.credit).toBeUndefined();
     expect(getCreditAccount('c1').entries).toEqual([]);
+  });
+
+  test('pays back up to half of the total to the original payment', () => {
+    const order = paidOrder();
+    const { refund, credit } = processRefund(order.id, { amount: 50, reason: 'Half', method: 'ORIGINAL_PAYMENT' });
+    expect(refund.method).toBe('ORIGINAL_PAYMENT');
+    expect(credit).toBeUndefined();
+  });
+
+  test('issues a refund of more than half of the total as store credit', () => {
+    const order = paidOrder();
+    const { refund, credit } = processRefund(order.id, { amount: 60, reason: 'Most of it', method: 'ORIGINAL_PAYMENT' });
+    expect(refund.method).toBe('STORE_CREDIT');
+    expect(credit).toMatchObject({ customerId: 'c1', amount: 60, refundId: refund.id });
+    expect(getCreditAccount('c1').balances).toEqual({ USD: 60 });
   });
 
   test('issues store credit to the customer instead of refunding money', () => {

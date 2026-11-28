@@ -60,6 +60,14 @@ describe('POST /api/orders/:id/refunds', () => {
     expect(res.body.credit).toBeUndefined();
   });
 
+  test('issues a refund of more than half of the total as store credit', async () => {
+    const order = await createPaidOrder();
+    const res = await refund(order.id, { amount: 75, reason: 'Money back please' });
+    expect(res.status).toBe(201);
+    expect(res.body.refund.method).toBe('STORE_CREDIT');
+    expect(res.body.credit).toMatchObject({ customerId: 'cust-42', amount: 75 });
+  });
+
   test('returns 400 for an unknown refund method', async () => {
     const order = await createPaidOrder();
     const res = await refund(order.id, { amount: 30, reason: 'x', method: 'CASH' });

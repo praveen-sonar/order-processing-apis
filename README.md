@@ -129,7 +129,9 @@ curl -X PUT http://localhost:3000/api/orders/<orderId> \
 
 `amount` must be positive with at most 2 decimals; `reason` is required. `method` is optional:
 `ORIGINAL_PAYMENT` (default) pays the money back, `STORE_CREDIT` adds the amount to the customer's
-store credit in the order's currency instead. Returns `201` with `{ refund, order }`, plus `credit`
+store credit in the order's currency instead. A refund of more than 50% of the order total is
+always issued as `STORE_CREDIT`, whatever `method` was requested; the stored refund's `method` shows
+which one was used. Returns `201` with `{ refund, order }`, plus `credit`
 (the new credit entry) for store-credit refunds.
 
 ```bash

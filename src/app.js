@@ -1,8 +1,10 @@
 import express from 'express';
 import { fileURLToPath } from 'node:url';
 import ordersRouter from './routes/orders.routes.js';
+import customersRouter from './routes/customers.routes.js';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler.js';
-import { reset } from './repositories/orders.repository.js';
+import { reset as resetOrders } from './repositories/orders.repository.js';
+import { reset as resetCredits } from './repositories/credits.repository.js';
 import { seed } from './seed.js';
 
 const publicDir = fileURLToPath(new URL('../public', import.meta.url));
@@ -19,12 +21,14 @@ export function createApp() {
   });
 
   app.post('/api/admin/reset', (req, res) => {
-    reset();
+    resetOrders();
+    resetCredits();
     seed();
     res.json({ status: 'reset' });
   });
 
   app.use('/api/orders', ordersRouter);
+  app.use('/api/customers', customersRouter);
   app.use('/api', notFoundHandler);
   app.use(errorHandler);
   return app;

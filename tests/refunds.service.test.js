@@ -1,4 +1,6 @@
 import * as repository from '../src/repositories/orders.repository.js';
+import * as creditsRepository from '../src/repositories/credits.repository.js';
+import { getCreditAccount } from '../src/services/credits.service.js';
 import { createOrder, getOrder, updateOrder } from '../src/services/orders.service.js';
 import { listRefunds, processRefund, resolveRefundStatus } from '../src/services/refunds.service.js';
 
@@ -11,6 +13,7 @@ const paidOrder = () => {
 
 beforeEach(() => {
   repository.reset();
+  creditsRepository.reset();
 });
 
 describe('resolveRefundStatus', () => {
@@ -27,11 +30,31 @@ describe('processRefund', () => {
   test('fully refunds a paid order', () => {
     const order = paidOrder();
     const { refund, order: updated } = processRefund(order.id, { amount: 100, reason: 'Returned' });
-    expect(refund).toMatchObject({ amount: 100, reason: 'Returned' });
+    expect(refund).toMatchObject({ amount: 100, reason: 'Returned', method: 'ORIGINAL_PAYMENT' });
     expect(refund.id).toEqual(expect.any(String));
     expect(updated.status).toBe('REFUNDED');
     expect(updated.refunds).toEqual([refund]);
     expect(getOrder(order.id).refunds).toEqual([refund]);
+  });
+
+  test('refunds to the original payment without issuing credit', () => {
+    const order = paidOrder();
+    const result = processRefund(order.id, { amount: 40, reason: 'Damaged', method: 'ORIGINAL_PAYMENT' });
+    expect(result.credit).toBeUndefined();
+    expect(getCreditAccount('c1').entries).toEqual([]);
+  });
+
+  test('issues store credit to the customer instead of refunding money', () => {
+    const order = paidOrder();
+    const { refund, order: updated, credit } = processRefund(order.id, {
+      amount: 40,
+      reason: 'Customer prefers credit',
+      method: 'STORE_CREDIT',
+    });
+    expect(refund.method).toBe('STORE_CREDIT');
+    expect(updated.status).toBe('PARTIALLY_REFUNDED');
+    expect(credit).toMatchObject({ customerId: 'c1', currency: 'USD', amount: 40, orderId: order.id, refundId: refund.id });
+    expect(getCreditAccount('c1')).toEqual({ customerId: 'c1', balances: { USD: 40 }, entries: [credit] });
   });
 
   test('partially refunds a paid order', () => {

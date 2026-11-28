@@ -1,5 +1,6 @@
 import * as ordersService from '../services/orders.service.js';
 import * as refundsService from '../services/refunds.service.js';
+import { exportOrdersCsv } from '../services/export.service.js';
 import { createOrderSchema, refundSchema, updateOrderSchema, validate } from '../validation/schemas.js';
 
 export function createOrder(req, res) {
@@ -9,6 +10,10 @@ export function createOrder(req, res) {
 
 export function listOrders(req, res) {
   res.json(ordersService.listOrders());
+}
+
+export function exportOrders(req, res) {
+  res.type('text/csv').attachment('orders.csv').send(exportOrdersCsv());
 }
 
 export function getOrder(req, res) {

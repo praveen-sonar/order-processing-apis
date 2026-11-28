@@ -9,6 +9,7 @@ const operations = [
     body: { customerId: 'cust-1001', currency: 'USD', items: sampleItems },
   },
   { key: 'list', label: 'List Orders', method: 'GET', path: '/api/orders' },
+  { key: 'export', label: 'Export Orders (CSV)', method: 'GET', path: '/api/orders/export' },
   { key: 'get', label: 'Get Order', method: 'GET', path: '/api/orders/:id' },
   {
     key: 'update', label: 'Update Order', method: 'PUT', path: '/api/orders/:id',

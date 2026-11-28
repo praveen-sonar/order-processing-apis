@@ -93,6 +93,18 @@ curl -X POST http://localhost:3000/api/orders \
 curl http://localhost:3000/api/orders
 ```
 
+### Export orders as CSV: `GET /api/orders/export`
+
+Downloads every order, oldest first, as `orders.csv` (`text/csv`, CRLF line endings, header row
+included). Columns: `id, customerId, currency, status, itemCount, total, refundedTotal, createdAt,
+updatedAt`. `itemCount` is the sum of item quantities and `refundedTotal` the sum of processed
+refunds. Text that a spreadsheet would treat as a formula (starting with `=`, `+`, `-`, `@`, tab or
+carriage return) is prefixed with `'`.
+
+```bash
+curl -OJ http://localhost:3000/api/orders/export
+```
+
 ### Get an order: `GET /api/orders/:id`
 
 ```bash
@@ -145,6 +157,7 @@ order-processing-apis/
     controllers/orders.controller.js request parsing and responses
     services/orders.service.js       totals, status transitions, order CRUD
     services/refunds.service.js      refund rules
+    services/export.service.js       CSV export of orders
     repositories/orders.repository.js in-memory Map store with reset()
     validation/schemas.js            Zod schemas and validate()
     middleware/errorHandler.js       404 and error-to-JSON handling

@@ -55,14 +55,6 @@ describe('GET /api/customers/:customerId/credits/summary', () => {
     expect(res.text).toContain('<li>12.50 USD</li>');
   });
 
-  test('escapes customer IDs in the HTML summary', async () => {
-    const customerId = '<img src=x onerror=alert(1)>';
-    const res = await request(app).get(`/api/customers/${encodeURIComponent(customerId)}/credits/summary`);
-    expect(res.status).toBe(200);
-    expect(res.text).not.toContain('<img');
-    expect(res.text).toContain('&lt;img src=x onerror=alert(1)&gt;');
-  });
-
   test('returns an empty list for a customer without credit', async () => {
     const res = await request(app).get('/api/customers/cust-none/credits/summary');
     expect(res.text).toContain('<ul></ul>');

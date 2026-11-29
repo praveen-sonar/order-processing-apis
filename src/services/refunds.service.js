@@ -16,14 +16,16 @@ const MAX_PAYMENT_REFUND_SHARE = 0.5;
 
 /**
  * Method a refund is paid with: store credit when the amount is more than half of the order
- * total, otherwise the requested method.
+ * total, including refunds already paid back to the original payment, otherwise the
+ * requested method.
  * @param {number} orderTotal
  * @param {number} amount
  * @param {string} requested
+ * @param {number} [alreadyPaidBack] sum of earlier refunds paid to the original payment
  * @returns {string} ORIGINAL_PAYMENT or STORE_CREDIT
  */
-export function resolveRefundMethod(orderTotal, amount, requested) {
-  return amount > orderTotal * MAX_PAYMENT_REFUND_SHARE ? RefundMethod.STORE_CREDIT : requested;
+export function resolveRefundMethod(orderTotal, amount, requested, alreadyPaidBack = 0) {
+  return alreadyPaidBack + amount > orderTotal * MAX_PAYMENT_REFUND_SHARE ? RefundMethod.STORE_CREDIT : requested;
 }
 
 /**
@@ -59,7 +61,10 @@ export function processRefund(orderId, { amount, reason, method = RefundMethod.O
     });
   }
 
-  const refundMethod = resolveRefundMethod(order.total, amount, method);
+  const paidBack = order.refunds
+    .filter((r) => (r.method ?? RefundMethod.ORIGINAL_PAYMENT) === RefundMethod.ORIGINAL_PAYMENT)
+    .reduce((sum, r) => sum + r.amount, 0);
+  const refundMethod = resolveRefundMethod(order.total, amount, method, paidBack);
   const now = new Date().toISOString();
   const refund = { id: randomUUID(), amount, reason, method: refundMethod, createdAt: now };
   order.refunds.push(refund);

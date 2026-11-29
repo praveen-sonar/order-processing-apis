@@ -9,4 +9,3 @@ actions: "Add the 'security-review' label to the PR if it can cause security iss
 
 The labels `security-review`, 'new-feature' and 'bugfix' must exist on the repo. If missing, create `security-review` with color `#d73a4a` and description "Potential security issues", `new-feature` with color `#28A745` and description "New Feature" and `bugfix` with color `#FFC107`.
 
-Do not duplicate the comment or re-request review if the label is already present (the rule has already run on a prior revision).

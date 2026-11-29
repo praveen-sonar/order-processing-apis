@@ -89,14 +89,14 @@ describe('POST /api/orders/:id/refunds', () => {
     expect(res.body.error.code).toBe('REFUND_NOT_ALLOWED');
   });
 
-  test('rejects an amount greater than the order total with 422', async () => {
+  test('rejects a refund that would exceed the order total with 422', async () => {
     const order = await createPaidOrder();
     const res = await refund(order.id, { amount: 150, reason: 'Too much' });
     expect(res.status).toBe(422);
     expect(res.body.error).toEqual({
       code: 'REFUND_EXCEEDS_ORDER_TOTAL',
       message: 'Refund amount exceeds the order total',
-      details: { amount: 150, orderTotal: 100 },
+      details: { amount: 150, alreadyRefunded: 0, orderTotal: 100 },
     });
   });
 
@@ -118,13 +118,14 @@ describe('POST /api/orders/:id/refunds', () => {
     expect(res.status).toBe(404);
   });
 
-  test.skip('rejects refund exceeding remaining refundable balance', async () => {
+  test('rejects a refund that would exceed the remaining refundable balance', async () => {
     const order = await createPaidOrder();
-    expect((await refund(order.id, { amount: 80, reason: 'First refund' })).status).toBe(201);
-    const res = await refund(order.id, { amount: 80, reason: 'Second refund' });
+    expect((await refund(order.id, { amount: 60, reason: 'First refund' })).status).toBe(201);
+    const res = await refund(order.id, { amount: 60, reason: 'Second refund' });
     expect(res.status).toBe(422);
+    expect(res.body.error.details).toEqual({ amount: 60, alreadyRefunded: 60, orderTotal: 100 });
     const refunds = (await request(app).get(`/api/orders/${order.id}/refunds`)).body;
-    expect(refunds.map((r) => r.amount)).toEqual([80]);
+    expect(refunds.map((r) => r.amount)).toEqual([60]);
   });
 });
 

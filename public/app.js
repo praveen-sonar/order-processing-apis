@@ -22,7 +22,7 @@ const operations = [
   { key: 'refunds', label: 'List Refunds', method: 'GET', path: '/api/orders/:id/refunds' },
   { key: 'credits', label: 'Customer Credits', method: 'GET', path: '/api/customers/:customerId/credits' },
   {
-    key: 'credit-summary', label: 'Credit Summary (HTML)', method: 'GET',
+    key: 'credit-summary', label: 'Credit Summary', method: 'GET',
     path: '/api/customers/:customerId/credits/summary',
   },
   { key: 'health', label: 'Health', method: 'GET', path: '/api/health' },

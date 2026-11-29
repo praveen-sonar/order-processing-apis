@@ -71,7 +71,7 @@ All errors use the same body:
 | 400 | Invalid JSON or failed validation (`details` lists each issue) |
 | 404 | Unknown order or route |
 | 409 | Invalid status transition, modifying a non-CREATED order, refunding an order that is not paid |
-| 422 | Refund amount greater than the order total |
+| 422 | Cumulative refunds would exceed the order total |
 
 ### Health
 
@@ -160,10 +160,12 @@ curl http://localhost:3000/api/customers/cust-demo/credits
 
 ### Credit summary: `GET /api/customers/:customerId/credits/summary`
 
-Returns the balances as a small HTML snippet (`text/html`) for embedding in a page.
+Returns `{ customerId, balances }` as JSON, with the customer's store-credit balance per currency.
+A customer without credit gets an empty `balances` object.
 
 ```bash
 curl http://localhost:3000/api/customers/cust-demo/credits/summary
+# {"customerId":"cust-demo","balances":{"USD":25}}
 ```
 
 ### Reset demo data: `POST /api/admin/reset`

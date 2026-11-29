@@ -99,6 +99,14 @@ describe('processRefund', () => {
     expect(updated.status).toBe('PARTIALLY_REFUNDED');
   });
 
+  test('marks the order fully refunded when cumulative refunds equal the total', () => {
+    const order = paidOrder();
+    processRefund(order.id, { amount: 60, reason: 'First refund' });
+    const { order: updated } = processRefund(order.id, { amount: 40, reason: 'Final refund' });
+    expect(updated.refunds.map((r) => r.amount)).toEqual([60, 40]);
+    expect(updated.status).toBe('REFUNDED');
+  });
+
   test.each(['CREATED', 'CANCELLED'])('rejects refunds on a %s order with 409', (status) => {
     const order = createOrder({ customerId: 'c1', items });
     if (status !== 'CREATED') updateOrder(order.id, { status });
@@ -125,13 +133,17 @@ describe('processRefund', () => {
     expect(() => processRefund('missing', { amount: 1, reason: 'x' })).toThrow(expect.objectContaining({ status: 404 }));
   });
 
-  test.skip('rejects refund exceeding remaining refundable balance', () => {
+  test('rejects a refund that would exceed the remaining refundable balance', () => {
     const order = paidOrder();
-    processRefund(order.id, { amount: 80, reason: 'First refund' });
-    expect(() => processRefund(order.id, { amount: 80, reason: 'Second refund' })).toThrow(
-      expect.objectContaining({ status: 422 }),
+    processRefund(order.id, { amount: 60, reason: 'First refund' });
+    expect(() => processRefund(order.id, { amount: 60, reason: 'Second refund' })).toThrow(
+      expect.objectContaining({
+        status: 422,
+        code: 'REFUND_EXCEEDS_ORDER_TOTAL',
+        details: { amount: 60, alreadyRefunded: 60, orderTotal: 100 },
+      }),
     );
-    expect(getOrder(order.id).refunds.map((r) => r.amount)).toEqual([80]);
+    expect(getOrder(order.id).refunds.map((r) => r.amount)).toEqual([60]);
   });
 });
 

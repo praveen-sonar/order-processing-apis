@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import * as repository from '../repositories/orders.repository.js';
 import { AppError, conflict } from '../errors.js';
-import { OrderStatus, getOrder } from './orders.service.js';
+import { OrderStatus, getOrder, roundMoney } from './orders.service.js';
 import { issueCredit } from './credits.service.js';
 
 export const RefundMethod = Object.freeze({
@@ -46,7 +46,7 @@ export function resolveRefundStatus(orderTotal, amount) {
  * @param {{amount: number, reason: string, method?: string}} input validated input
  * @returns {{refund: object, order: object, credit?: object}} the new refund, the updated order
  *   and, for store-credit refunds, the credit entry
- * @throws {AppError} 404 when missing, 409 when not refundable, 422 when the amount is too high
+ * @throws {AppError} 404 when missing, 409 when not refundable, 422 when cumulative refunds exceed the order total
  */
 export function processRefund(orderId, { amount, reason, method = RefundMethod.ORIGINAL_PAYMENT }) {
   const order = getOrder(orderId);
@@ -54,9 +54,12 @@ export function processRefund(orderId, { amount, reason, method = RefundMethod.O
   if (!REFUNDABLE_STATUSES.includes(order.status)) {
     throw conflict('REFUND_NOT_ALLOWED', `Refunds require an order in ${REFUNDABLE_STATUSES.join(' or ')} status`);
   }
-  if (amount > order.total) {
+  const alreadyRefunded = roundMoney(order.refunds.reduce((sum, refund) => sum + refund.amount, 0));
+  const cumulativeRefund = roundMoney(alreadyRefunded + amount);
+  if (cumulativeRefund > order.total) {
     throw new AppError(422, 'REFUND_EXCEEDS_ORDER_TOTAL', 'Refund amount exceeds the order total', {
       amount,
+      alreadyRefunded,
       orderTotal: order.total,
     });
   }
@@ -68,7 +71,7 @@ export function processRefund(orderId, { amount, reason, method = RefundMethod.O
   const now = new Date().toISOString();
   const refund = { id: randomUUID(), amount, reason, method: refundMethod, createdAt: now };
   order.refunds.push(refund);
-  order.status = resolveRefundStatus(order.total, amount);
+  order.status = resolveRefundStatus(order.total, cumulativeRefund);
   order.updatedAt = now;
 
   const saved = repository.save(order);

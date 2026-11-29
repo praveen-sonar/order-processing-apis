@@ -46,18 +46,17 @@ describe('GET /api/customers/:customerId/credits', () => {
 });
 
 describe('GET /api/customers/:customerId/credits/summary', () => {
-  test('returns an HTML summary of the balances', async () => {
+  test('returns the customer ID and balances as JSON', async () => {
     await creditRefund(12.5);
     const res = await request(app).get('/api/customers/cust-7/credits/summary');
     expect(res.status).toBe(200);
-    expect(res.headers['content-type']).toBe('text/html; charset=utf-8');
-    expect(res.text).toContain('<h2>Store credit for cust-7</h2>');
-    expect(res.text).toContain('<li>12.50 USD</li>');
+    expect(res.headers['content-type']).toMatch(/application\/json/);
+    expect(res.body).toEqual({ customerId: 'cust-7', balances: { USD: 12.5 } });
   });
 
-  test('returns an empty list for a customer without credit', async () => {
+  test('returns empty balances for a customer without credit', async () => {
     const res = await request(app).get('/api/customers/cust-none/credits/summary');
-    expect(res.text).toContain('<ul></ul>');
+    expect(res.body).toEqual({ customerId: 'cust-none', balances: {} });
   });
 });
 

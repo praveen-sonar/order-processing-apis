@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import * as repository from '../repositories/orders.repository.js';
 import { AppError, conflict } from '../errors.js';
-import { OrderStatus, getOrder } from './orders.service.js';
+import { OrderStatus, getOrder, roundMoney } from './orders.service.js';
 import { issueCredit } from './credits.service.js';
 
 export const RefundMethod = Object.freeze({
@@ -25,7 +25,9 @@ const MAX_PAYMENT_REFUND_SHARE = 0.5;
  * @returns {string} ORIGINAL_PAYMENT or STORE_CREDIT
  */
 export function resolveRefundMethod(orderTotal, amount, requested, alreadyPaidBack = 0) {
-  return alreadyPaidBack + amount > orderTotal * MAX_PAYMENT_REFUND_SHARE ? RefundMethod.STORE_CREDIT : requested;
+  return roundMoney(alreadyPaidBack + amount) > orderTotal * MAX_PAYMENT_REFUND_SHARE
+    ? RefundMethod.STORE_CREDIT
+    : requested;
 }
 
 /**

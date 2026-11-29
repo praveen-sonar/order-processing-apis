@@ -16,7 +16,11 @@ export function getCreditSummary(req, res) {
   const lines = Object.entries(balances)
     .map(([currency, amount]) => `<li>${amount.toFixed(2)} ${escapeHtml(currency)}</li>`)
     .join('');
-  res.send(
-    `<section class="credit-summary"><h2>Store credit for ${escapeHtml(customerId)}</h2><ul>${lines}</ul></section>`,
-  );
+  res
+    .type('text/html; charset=utf-8')
+    .set('Content-Security-Policy', "default-src 'none'")
+    .set('X-Content-Type-Options', 'nosniff')
+    .send(
+      `<section class="credit-summary"><h2>Store credit for ${escapeHtml(customerId)}</h2><ul>${lines}</ul></section>`,
+    );
 }

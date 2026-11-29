@@ -17,15 +17,24 @@ const operations = [
   },
   {
     key: 'refund', label: 'Process Refund', method: 'POST', path: '/api/orders/:id/refunds',
-    body: { amount: 25.0, reason: 'Item arrived damaged' },
+    body: { amount: 25.0, reason: 'Item arrived damaged', method: 'STORE_CREDIT' },
   },
   { key: 'refunds', label: 'List Refunds', method: 'GET', path: '/api/orders/:id/refunds' },
+  { key: 'credits', label: 'Customer Credits', method: 'GET', path: '/api/customers/:customerId/credits' },
+  {
+    key: 'credit-summary', label: 'Credit Summary', method: 'GET',
+    path: '/api/customers/:customerId/credits/summary',
+  },
   { key: 'health', label: 'Health', method: 'GET', path: '/api/health' },
 ];
 
 // Per-operation editor state, so switching operations keeps edits.
 const drafts = new Map(operations.map((op) => [op.key, op.body ? JSON.stringify(op.body, null, 2) : '']));
-let orderId = '';
+const pathParams = {
+  id: { label: 'Order ID (path parameter :id)', placeholder: 'Create an order or load the sample scenario' },
+  customerId: { label: 'Customer ID (path parameter :customerId)', placeholder: 'e.g. cust-demo' },
+};
+const paramValues = { id: '', customerId: 'cust-demo' };
 let current = null;
 
 const el = (id) => document.getElementById(id);
@@ -51,11 +60,11 @@ function renderOperationList() {
   }
 }
 
-const needsId = (op) => op.path.includes(':id');
-const resolvePath = (op) => op.path.replace(':id', encodeURIComponent(orderId.trim()));
+const paramsOf = (op) => [...op.path.matchAll(/:(\w+)/g)].map((match) => match[1]);
+const resolvePath = (op) => op.path.replace(/:(\w+)/g, (_, name) => encodeURIComponent(paramValues[name].trim()));
 
 function renderUrl() {
-  el('url').textContent = needsId(current) ? resolvePath(current) || current.path : current.path;
+  el('url').textContent = resolvePath(current);
 }
 
 function select(op) {
@@ -70,16 +79,16 @@ function select(op) {
 
   const params = el('params');
   params.replaceChildren();
-  if (needsId(op)) {
+  for (const name of paramsOf(op)) {
     const label = document.createElement('label');
-    label.htmlFor = 'order-id';
-    label.textContent = 'Order ID (path parameter :id)';
+    label.htmlFor = `param-${name}`;
+    label.textContent = pathParams[name].label;
     const input = document.createElement('input');
-    input.id = 'order-id';
-    input.placeholder = 'Create an order or load the sample scenario';
-    input.value = orderId;
+    input.id = `param-${name}`;
+    input.placeholder = pathParams[name].placeholder;
+    input.value = paramValues[name];
     input.addEventListener('input', () => {
-      orderId = input.value;
+      paramValues[name] = input.value;
       renderUrl();
     });
     params.append(label, input);
@@ -92,12 +101,14 @@ function select(op) {
   renderUrl();
 }
 
-function setOrderId(id) {
-  orderId = id;
-  const input = document.getElementById('order-id');
-  if (input) input.value = id;
+function setParam(name, value) {
+  paramValues[name] = value;
+  const input = document.getElementById(`param-${name}`);
+  if (input) input.value = value;
   renderUrl();
 }
+
+const setOrderId = (id) => setParam('id', id);
 
 function showResponse(status, millis, data) {
   const panel = el('output').parentElement;
@@ -134,9 +145,10 @@ async function call(method, path, body) {
 
 form.addEventListener('submit', async (event) => {
   event.preventDefault();
-  if (needsId(current) && !orderId.trim()) {
-    showResponse(0, 0, 'Enter an order ID first.');
-    el('status').textContent = 'Missing order ID';
+  const missing = paramsOf(current).find((name) => !paramValues[name].trim());
+  if (missing) {
+    showResponse(0, 0, `Enter a value for :${missing} first.`);
+    el('status').textContent = `Missing :${missing}`;
     return;
   }
   let body;
@@ -172,6 +184,7 @@ el('load-scenario').addEventListener('click', async () => {
   const created = await call('POST', '/api/orders', JSON.stringify(order));
   if (created.status !== 201) return;
   setOrderId(created.data.id);
+  setParam('customerId', order.customerId);
   const paid = await call('PUT', `/api/orders/${encodeURIComponent(created.data.id)}`, JSON.stringify({ status: 'PAID' }));
   if (paid.status === 200) {
     select(operations.find((op) => op.key === 'refund'));

@@ -154,8 +154,17 @@ describe('validation schemas', () => {
     expect(issuesOf(refundSchema, { amount, reason: 'x' }).details[0].path).toBe('amount');
   });
 
+  test('refundSchema accepts STORE_CREDIT and rejects unknown methods', () => {
+    expect(validate(refundSchema, { amount: 5, reason: 'x', method: 'STORE_CREDIT' }).method).toBe('STORE_CREDIT');
+    expect(issuesOf(refundSchema, { amount: 5, reason: 'x', method: 'CASH' }).details[0].path).toBe('method');
+  });
+
   test('refundSchema accepts 2-decimal amounts', () => {
-    expect(validate(refundSchema, { amount: 0.29, reason: ' late ' })).toEqual({ amount: 0.29, reason: 'late' });
+    expect(validate(refundSchema, { amount: 0.29, reason: ' late ' })).toEqual({
+      amount: 0.29,
+      reason: 'late',
+      method: 'ORIGINAL_PAYMENT',
+    });
   });
 });
 

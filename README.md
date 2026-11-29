@@ -31,9 +31,9 @@ Babel step. Each test resets the in-memory store.
 
 ## Demo UI
 
-- Pick an operation on the left, edit the path parameter and JSON body, and press **Send**.
+- Pick an operation on the left, edit the path parameters and JSON body, and press **Send**.
 - The response panel shows the status code, response time and the JSON body (green for 2xx, red otherwise).
-- Creating an order fills its ID into the other operations.
+- Creating an order fills its ID into the other operations; the customer ID defaults to `cust-demo`.
 - **Load sample scenario** creates an order worth 100.00 and pays it, so refunds can be tried right away.
 - **Reset demo data** clears the store and reloads the seed orders.
 
@@ -45,8 +45,12 @@ Order {
   items: [{ sku, name, quantity, unitPrice }],
   total,            // computed server-side: sum(quantity * unitPrice), rounded to 2 decimals
   status,           // CREATED | PAID | PARTIALLY_REFUNDED | REFUNDED | CANCELLED
-  refunds: [{ id, amount, reason, createdAt }],
+  refunds: [{ id, amount, reason, method, createdAt }],   // method: ORIGINAL_PAYMENT | STORE_CREDIT
   createdAt, updatedAt
+}
+
+CreditEntry {      // store credit issued by a STORE_CREDIT refund
+  id, customerId, currency, amount, orderId, refundId, createdAt
 }
 ```
 
@@ -67,7 +71,7 @@ All errors use the same body:
 | 400 | Invalid JSON or failed validation (`details` lists each issue) |
 | 404 | Unknown order or route |
 | 409 | Invalid status transition, modifying a non-CREATED order, refunding an order that is not paid |
-| 422 | Refund amount greater than the order total |
+| 422 | Cumulative refunds would exceed the order total |
 
 ### Health
 
@@ -123,12 +127,19 @@ curl -X PUT http://localhost:3000/api/orders/<orderId> \
 
 ### Process a refund: `POST /api/orders/:id/refunds`
 
-`amount` must be positive with at most 2 decimals; `reason` is required. Returns `201` with
-`{ refund, order }`.
+`amount` must be positive with at most 2 decimals; `reason` is required. `method` is optional:
+`ORIGINAL_PAYMENT` (default) pays the money back, `STORE_CREDIT` adds the amount to the customer's
+store credit in the order's currency instead. A refund of more than 50% of the order total is
+always issued as `STORE_CREDIT`, whatever `method` was requested; the stored refund's `method` shows
+which one was used. Returns `201` with `{ refund, order }`, plus `credit`
+(the new credit entry) for store-credit refunds.
 
 ```bash
 curl -X POST http://localhost:3000/api/orders/<orderId>/refunds \
   -H 'Content-Type: application/json' -d '{"amount":25.00,"reason":"Item arrived damaged"}'
+
+curl -X POST http://localhost:3000/api/orders/<orderId>/refunds \
+  -H 'Content-Type: application/json' -d '{"amount":25.00,"reason":"Item arrived damaged","method":"STORE_CREDIT"}'
 ```
 
 ### List refunds: `GET /api/orders/:id/refunds`
@@ -137,9 +148,29 @@ curl -X POST http://localhost:3000/api/orders/<orderId>/refunds \
 curl http://localhost:3000/api/orders/<orderId>/refunds
 ```
 
+### Customer credit: `GET /api/customers/:customerId/credits`
+
+Returns `{ customerId, balances, entries }`: the store-credit balance per currency and the credit
+entries, oldest first. A customer without credit gets empty `balances` and `entries`.
+
+```bash
+curl http://localhost:3000/api/customers/cust-demo/credits
+# {"customerId":"cust-demo","balances":{"USD":25},"entries":[...]}
+```
+
+### Credit summary: `GET /api/customers/:customerId/credits/summary`
+
+Returns `{ customerId, balances }` as JSON, with the customer's store-credit balance per currency.
+A customer without credit gets an empty `balances` object.
+
+```bash
+curl http://localhost:3000/api/customers/cust-demo/credits/summary
+# {"customerId":"cust-demo","balances":{"USD":25}}
+```
+
 ### Reset demo data: `POST /api/admin/reset`
 
-Clears the store and reloads the seed orders. Demo only, there is no authentication.
+Clears the store and store credit, and reloads the seed orders. Demo only, there is no authentication.
 
 ```bash
 curl -X POST http://localhost:3000/api/admin/reset
@@ -154,11 +185,15 @@ order-processing-apis/
     server.js                        starts the server on PORT or 3000
     errors.js                        AppError and helpers
     routes/orders.routes.js          /api/orders routes
+    routes/customers.routes.js       /api/customers credit routes
     controllers/orders.controller.js request parsing and responses
+    controllers/customers.controller.js credit responses
     services/orders.service.js       totals, status transitions, order CRUD
     services/refunds.service.js      refund rules
     services/export.service.js       CSV export of orders
+    services/credits.service.js      store credit issue and balances
     repositories/orders.repository.js in-memory Map store with reset()
+    repositories/credits.repository.js in-memory credit ledger
     validation/schemas.js            Zod schemas and validate()
     middleware/errorHandler.js       404 and error-to-JSON handling
     seed.js                          demo orders

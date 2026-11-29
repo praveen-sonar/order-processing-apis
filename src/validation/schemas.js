@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { AppError } from '../errors.js';
 import { OrderStatus } from '../services/orders.service.js';
+import { RefundMethod } from '../services/refunds.service.js';
 
 const hasAtMostTwoDecimals = (value) => Math.abs(value * 100 - Math.round(value * 100)) < 1e-8;
 
@@ -40,6 +41,7 @@ export const refundSchema = z
   .object({
     amount: money(z.number().positive()),
     reason: z.string().trim().min(1).max(500),
+    method: z.enum(RefundMethod).default(RefundMethod.ORIGINAL_PAYMENT),
   })
   .strict();
 

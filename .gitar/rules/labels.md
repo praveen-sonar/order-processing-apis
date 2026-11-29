@@ -7,6 +7,6 @@ actions: "Add the 'security-review' label to the PR if it can cause security iss
 
 # Details
 
-The labels `security-review`, 'new-feature' and 'bugfix' must exist on the repo. If missing, create `security-review` with color `#d73a4a` and description "Potential security issues", `new-feature` with color `#28A745` and description "New Feature" and `bugfix` with color `#FFC107`.
+The labels 'security-review', 'new-feature' and 'bugfix' must exist on the repo. If missing, create 'security-review' with color '#d73a4a' and description 'Potential security issues', 'new-feature' with color '#28A745' and description "New Feature" and bugfix' with color '#FFC107'.
 
 Add all labels that apply

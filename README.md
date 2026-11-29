@@ -200,4 +200,4 @@ order-processing-apis/
   DEFECT.md                          the known defect kept for the demo
 ```
 
-Note: makesure we don't use JFROG on CI.
+Note: make sure we don't use JFROG on CI.

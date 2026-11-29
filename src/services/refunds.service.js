@@ -58,7 +58,6 @@ export function processRefund(orderId, { amount, reason, method = RefundMethod.O
   if (roundMoney(alreadyRefunded + amount) > order.total) {
     throw new AppError(422, 'REFUND_EXCEEDS_ORDER_TOTAL', 'Refund amount exceeds the order total', {
       amount,
-      alreadyRefunded,
       orderTotal: order.total,
     });
   }

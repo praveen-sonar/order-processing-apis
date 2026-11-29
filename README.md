@@ -199,3 +199,5 @@ order-processing-apis/
   tests/                             Jest + Supertest suites
   DEFECT.md                          the known defect kept for the demo
 ```
+
+Note: makesure we don't use JFROG on CI.

@@ -1,13 +1,8 @@
+import escapeHtml from 'escape-html';
 import * as creditsService from '../services/credits.service.js';
 
 export function getCredits(req, res) {
   res.json(creditsService.getCreditAccount(req.params.customerId));
-}
-
-const HTML_ESCAPES = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
-
-function escapeHtml(value) {
-  return String(value).replace(/[&<>"']/g, (c) => HTML_ESCAPES[c]);
 }
 
 export function getCreditSummary(req, res) {

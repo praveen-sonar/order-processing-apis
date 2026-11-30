@@ -25,7 +25,9 @@ const MAX_PAYMENT_REFUND_SHARE = 0.5;
  * @returns {string} ORIGINAL_PAYMENT or STORE_CREDIT
  */
 export function resolveRefundMethod(orderTotal, amount, requested, alreadyPaidBack = 0) {
-  return alreadyPaidBack + amount > orderTotal * MAX_PAYMENT_REFUND_SHARE ? RefundMethod.STORE_CREDIT : requested;
+  return roundMoney(alreadyPaidBack + amount) > orderTotal * MAX_PAYMENT_REFUND_SHARE
+    ? RefundMethod.STORE_CREDIT
+    : requested;
 }
 
 /**

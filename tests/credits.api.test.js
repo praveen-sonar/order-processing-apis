@@ -55,6 +55,15 @@ describe('GET /api/customers/:customerId/credits/summary', () => {
     expect(res.text).toContain('<li>12.50 USD</li>');
   });
 
+  test('escapes a customer ID in the HTML summary', async () => {
+    const res = await request(app).get(
+      '/api/customers/%3Cscript%3Ealert(1)%3C%2Fscript%3E/credits/summary',
+    );
+    expect(res.status).toBe(200);
+    expect(res.text).toContain('&lt;script&gt;alert(1)&lt;/script&gt;');
+    expect(res.text).not.toContain('<script>');
+  });
+
   test('returns an empty list for a customer without credit', async () => {
     const res = await request(app).get('/api/customers/cust-none/credits/summary');
     expect(res.text).toContain('<ul></ul>');

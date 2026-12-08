@@ -55,13 +55,12 @@ describe('GET /api/customers/:customerId/credits/summary', () => {
     expect(res.text).toContain('<li>12.50 USD</li>');
   });
 
-  test('escapes a customer ID in the HTML summary', async () => {
-    const res = await request(app).get(
-      '/api/customers/%3Cscript%3Ealert(1)%3C%2Fscript%3E/credits/summary',
-    );
+  test('escapes customer IDs in the HTML summary', async () => {
+    const customerId = '<img src=x onerror=alert(1)>';
+    const res = await request(app).get(`/api/customers/${encodeURIComponent(customerId)}/credits/summary`);
     expect(res.status).toBe(200);
-    expect(res.text).toContain('&lt;script&gt;alert(1)&lt;/script&gt;');
-    expect(res.text).not.toContain('<script>');
+    expect(res.text).not.toContain('<img');
+    expect(res.text).toContain('&lt;img src=x onerror=alert(1)&gt;');
   });
 
   test('returns an empty list for a customer without credit', async () => {
@@ -77,3 +76,4 @@ describe('POST /api/admin/reset', () => {
     expect((await request(app).get('/api/customers/cust-7/credits')).body.entries).toEqual([]);
   });
 });
+

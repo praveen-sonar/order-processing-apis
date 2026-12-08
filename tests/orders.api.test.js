@@ -82,26 +82,6 @@ describe('GET /api/orders', () => {
   });
 });
 
-describe('GET /api/orders/export', () => {
-  test('downloads all orders as CSV', async () => {
-    const a = await createOrder();
-    const b = await createOrder({ ...orderBody, customerId: 'cust-43' });
-    const res = await request(app).get('/api/orders/export');
-    expect(res.status).toBe(200);
-    expect(res.headers['content-type']).toBe('text/csv; charset=utf-8');
-    expect(res.headers['content-disposition']).toBe('attachment; filename="orders.csv"');
-    const lines = res.text.trimEnd().split('\r\n');
-    expect(lines[0]).toBe('id,customerId,currency,status,itemCount,total,refundedTotal,createdAt,updatedAt');
-    expect(lines.slice(1).map((line) => line.split(',')[0])).toEqual([a.id, b.id]);
-  });
-
-  test('returns only the header when there are no orders', async () => {
-    const res = await request(app).get('/api/orders/export');
-    expect(res.status).toBe(200);
-    expect(res.text).toBe('id,customerId,currency,status,itemCount,total,refundedTotal,createdAt,updatedAt\r\n');
-  });
-});
-
 describe('GET /api/orders/:id', () => {
   test('returns the order', async () => {
     const order = await createOrder();

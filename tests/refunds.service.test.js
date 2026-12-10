@@ -71,6 +71,20 @@ describe('processRefund', () => {
     expect(getCreditAccount('c1').balances).toEqual({ USD: 60 });
   });
 
+  test('uses store credit when multiple original-payment refunds cumulatively exceed half the total', () => {
+    const order = paidOrder();
+    const first = processRefund(order.id, { amount: 30, reason: 'First', method: 'ORIGINAL_PAYMENT' });
+    const storeCredit = processRefund(order.id, { amount: 40, reason: 'Credit', method: 'STORE_CREDIT' });
+    const reachesCap = processRefund(order.id, { amount: 20, reason: 'At cap', method: 'ORIGINAL_PAYMENT' });
+    const exceedsCap = processRefund(order.id, { amount: 1, reason: 'Over cap', method: 'ORIGINAL_PAYMENT' });
+
+    expect(first.refund.method).toBe('ORIGINAL_PAYMENT');
+    expect(storeCredit.refund.method).toBe('STORE_CREDIT');
+    expect(reachesCap.refund.method).toBe('ORIGINAL_PAYMENT');
+    expect(exceedsCap.refund.method).toBe('STORE_CREDIT');
+    expect(exceedsCap.credit).toMatchObject({ customerId: 'c1', amount: 1, refundId: exceedsCap.refund.id });
+  });
+
   test('issues store credit to the customer instead of refunding money', () => {
     const order = paidOrder();
     const { refund, order: updated, credit } = processRefund(order.id, {

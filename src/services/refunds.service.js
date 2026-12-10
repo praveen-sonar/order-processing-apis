@@ -59,7 +59,10 @@ export function processRefund(orderId, { amount, reason, method = RefundMethod.O
     });
   }
 
-  const refundMethod = resolveRefundMethod(order.total, amount, method);
+  const priorOriginalPaymentRefunds = order.refunds
+    .filter((refund) => refund.method === RefundMethod.ORIGINAL_PAYMENT)
+    .reduce((total, refund) => total + refund.amount, 0);
+  const refundMethod = resolveRefundMethod(order.total, priorOriginalPaymentRefunds + amount, method);
   const now = new Date().toISOString();
   const refund = { id: randomUUID(), amount, reason, method: refundMethod, createdAt: now };
   order.refunds.push(refund);

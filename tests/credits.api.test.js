@@ -59,6 +59,20 @@ describe('GET /api/customers/:customerId/credits/summary', () => {
     const res = await request(app).get('/api/customers/cust-none/credits/summary');
     expect(res.text).toContain('<ul></ul>');
   });
+
+  test('escapes customer IDs and currencies before rendering the summary', async () => {
+    const customerId = '<img src=x onerror=alert(1)>';
+    const currency = '<svg onload=alert(1)>';
+    creditsRepository.addEntry({ customerId, currency, amount: 12.5 });
+
+    const res = await request(app).get(`/api/customers/${encodeURIComponent(customerId)}/credits/summary`);
+
+    expect(res.status).toBe(200);
+    expect(res.text).toContain('Store credit for &lt;img src=x onerror=alert(1)&gt;');
+    expect(res.text).toContain('<li>12.50 &lt;svg onload=alert(1)&gt;</li>');
+    expect(res.text).not.toContain('<img');
+    expect(res.text).not.toContain('<svg');
+  });
 });
 
 describe('POST /api/admin/reset', () => {

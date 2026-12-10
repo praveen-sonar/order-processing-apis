@@ -82,6 +82,30 @@ describe('GET /api/orders', () => {
   });
 });
 
+describe('GET /api/orders/export', () => {
+  test('returns a downloadable CSV with the header and order rows', async () => {
+    const order = await createOrder();
+
+    const res = await request(app).get('/api/orders/export');
+
+    expect(res.status).toBe(200);
+    expect(res.headers['content-type']).toBe('text/csv; charset=utf-8');
+    expect(res.headers['content-disposition']).toBe('attachment; filename="orders.csv"');
+    expect(res.text.split('\r\n')).toEqual([
+      'id,customerId,currency,status,itemCount,total,refundedTotal,createdAt,updatedAt',
+      `${order.id},cust-42,USD,CREATED,3,100,0,${order.createdAt},${order.updatedAt}`,
+      '',
+    ]);
+  });
+
+  test('returns the CSV header when there are no orders', async () => {
+    const res = await request(app).get('/api/orders/export');
+
+    expect(res.status).toBe(200);
+    expect(res.text).toBe('id,customerId,currency,status,itemCount,total,refundedTotal,createdAt,updatedAt\r\n');
+  });
+});
+
 describe('GET /api/orders/:id', () => {
   test('returns the order', async () => {
     const order = await createOrder();

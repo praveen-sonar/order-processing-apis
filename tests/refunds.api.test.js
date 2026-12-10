@@ -1,6 +1,7 @@
 import request from 'supertest';
 import { createApp } from '../src/app.js';
 import * as repository from '../src/repositories/orders.repository.js';
+import * as creditsRepository from '../src/repositories/credits.repository.js';
 
 // One server per file: supertest's per-request ephemeral servers are flaky under parallel workers.
 let app;
@@ -28,6 +29,7 @@ const refund = (id, body) => request(app).post(`/api/orders/${id}/refunds`).send
 
 beforeEach(() => {
   repository.reset();
+  creditsRepository.reset();
 });
 
 describe('POST /api/orders/:id/refunds', () => {
@@ -38,6 +40,39 @@ describe('POST /api/orders/:id/refunds', () => {
     expect(res.body.refund).toMatchObject({ amount: 100, reason: 'Customer returned everything' });
     expect(res.body.order.status).toBe('REFUNDED');
     expect(res.body.order.refunds).toHaveLength(1);
+  });
+
+  test('issues store credit when requested', async () => {
+    const order = await createPaidOrder();
+    const res = await refund(order.id, { amount: 30, reason: 'Credit please', method: 'STORE_CREDIT' });
+    expect(res.status).toBe(201);
+    expect(res.body.refund.method).toBe('STORE_CREDIT');
+    expect(res.body.credit).toMatchObject({ customerId: 'cust-42', currency: 'USD', amount: 30, refundId: res.body.refund.id });
+    const account = await request(app).get('/api/customers/cust-42/credits');
+    expect(account.body.balances).toEqual({ USD: 30 });
+  });
+
+  test('defaults to refunding the original payment', async () => {
+    const order = await createPaidOrder();
+    const res = await refund(order.id, { amount: 30, reason: 'Money back' });
+    expect(res.status).toBe(201);
+    expect(res.body.refund.method).toBe('ORIGINAL_PAYMENT');
+    expect(res.body.credit).toBeUndefined();
+  });
+
+  test('issues a refund of more than half of the total as store credit', async () => {
+    const order = await createPaidOrder();
+    const res = await refund(order.id, { amount: 75, reason: 'Money back please' });
+    expect(res.status).toBe(201);
+    expect(res.body.refund.method).toBe('STORE_CREDIT');
+    expect(res.body.credit).toMatchObject({ customerId: 'cust-42', amount: 75 });
+  });
+
+  test('returns 400 for an unknown refund method', async () => {
+    const order = await createPaidOrder();
+    const res = await refund(order.id, { amount: 30, reason: 'x', method: 'CASH' });
+    expect(res.status).toBe(400);
+    expect(res.body.error.details[0].path).toBe('method');
   });
 
   test('processes a partial refund', async () => {

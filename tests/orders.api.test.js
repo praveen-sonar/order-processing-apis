@@ -83,20 +83,24 @@ describe('GET /api/orders', () => {
 });
 
 describe('GET /api/orders/export', () => {
-  test('downloads all orders as CSV', async () => {
-    const a = await createOrder();
-    const b = await createOrder({ ...orderBody, customerId: 'cust-43' });
+  test('returns a downloadable CSV with the header and order rows', async () => {
+    const order = await createOrder();
+
     const res = await request(app).get('/api/orders/export');
+
     expect(res.status).toBe(200);
     expect(res.headers['content-type']).toBe('text/csv; charset=utf-8');
     expect(res.headers['content-disposition']).toBe('attachment; filename="orders.csv"');
-    const lines = res.text.trimEnd().split('\r\n');
-    expect(lines[0]).toBe('id,customerId,currency,status,itemCount,total,refundedTotal,createdAt,updatedAt');
-    expect(lines.slice(1).map((line) => line.split(',')[0])).toEqual([a.id, b.id]);
+    expect(res.text.split('\r\n')).toEqual([
+      'id,customerId,currency,status,itemCount,total,refundedTotal,createdAt,updatedAt',
+      `${order.id},cust-42,USD,CREATED,3,100,0,${order.createdAt},${order.updatedAt}`,
+      '',
+    ]);
   });
 
-  test('returns only the header when there are no orders', async () => {
+  test('returns the CSV header when there are no orders', async () => {
     const res = await request(app).get('/api/orders/export');
+
     expect(res.status).toBe(200);
     expect(res.text).toBe('id,customerId,currency,status,itemCount,total,refundedTotal,createdAt,updatedAt\r\n');
   });
